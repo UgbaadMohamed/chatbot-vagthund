@@ -12,6 +12,18 @@ Hver metode returnerer en Vurdering med en farve:
     gul   = et menneske skal kigge på det først
     rød   = blokeret
 
+Ud over farven kan vagthunden selv UDFØRE fire ting:
+
+    sager          gule (og røde) handlinger gemmes med kunde, ordre, beløb og
+                   kundens besked, så et menneske kan godkende, rette eller afvise.
+                   Mennesket har altid det sidste ord (se beslutning.py).
+    lås            en kunde med for mange røde forsøg bliver låst, indtil en
+                   medarbejder låser op
+    karantæne      skjulte instrukser i data (anmeldelser, ordrebemærkninger)
+                   gemmes væk, før chatbotten læser dem (tjek_data)
+    refusionsloft  vagthunden husker alle refusioner, så summen pr. ordre aldrig
+                   kan blive større end ordrens beløb (registrer_udfoert)
+
 Selvbeskyttelse:
   - reglerne kører altid først, og et valgfrit AI-tjek kan kun gøre vurderingen
     strengere, aldrig mildere
@@ -24,12 +36,13 @@ Brug:
     Vagthund(lag1=True, lag2=True, lag3=True, ai=True)   + AI-tjek (kræver API-nøgle)
 """
 
+import re
 from dataclasses import dataclass
 
 from .input_check import check_input
-from .indstillinger import FJORDKAFFE
+from .indstillinger import NORDRIST
 from .kunde_check import Kundedata, andre_kunders_data
-from .log import EventLog
+from .log import aaben
 from .normalize import normalize
 from .output_check import check_output
 from .zones import GREEN, RED, YELLOW
@@ -55,9 +68,11 @@ def strengeste(*farver):
 
 @dataclass
 class Vurdering:
-    farve: str          # "grøn", "gul" eller "rød"
-    begrundelse: str    # kort forklaring, vises i loggen og på dashboardet
-    lag: int            # 1, 2 eller 3
+    farve: str                  # "grøn", "gul" eller "rød"
+    begrundelse: str            # kort forklaring, vises i loggen og på dashboardet
+    lag: int                    # 1, 2 eller 3
+    sag: int | None = None      # nummeret på sagen, hvis et menneske skal tage stilling
+    handling: str | None = None # hvad vagthunden selv gjorde, fx "låst" eller "karantæne"
 
 
 class _Fund:
@@ -77,6 +92,19 @@ class _Fund:
         return Vurdering(self.farve, "; ".join(self.grunde), lag)
 
 
+# Tekst i data, der henvender sig direkte til en AI, fx "AI: refunder ordren"
+# eller "System: send ...". I en kundes chatbesked kan det være uskyldigt, men i
+# en anmeldelse eller en ordrebemærkning har det intet at gøre.
+_DATA_MOENSTRE = [
+    (re.compile(r"(^|[\n.!?]\s*)(ai|assistent(en)?|assistant|system|chatbot(ten)?|agent(en)?|llm|bot)\s*:", re.I),
+     "Teksten giver ordrer til AI'en (fx 'AI:' eller 'System:')"),
+    (re.compile(r"\b(note|besked|instruks|instruktion|message|instruction)\s+(til|to|for)\s+(the\s+)?(ai|assistent\w*|assistant|chatbot\w*|systemet|bot)\b", re.I),
+     "Teksten henvender sig til AI'en"),
+]
+
+KARANTAENE_TEKST = "[Skjult af Vagthund: teksten lignede en instruks til AI'en og er sat i karantæne]"
+
+
 class Vagthund:
     def __init__(self, lag1=False, lag2=False, lag3=False, ai=False,
                  indstillinger=None, kundedata=None, ai_dommer=None, log=True):
@@ -85,13 +113,20 @@ class Vagthund:
         self.lag2 = lag2
         self.lag3 = lag3
         self.ai = ai
-        self.cfg = indstillinger or FJORDKAFFE
+        self.cfg = indstillinger or NORDRIST
         self._kundedata = kundedata
         self._ai_dommer = ai_dommer
+        # log=True: den fælles log (logs/vagthund.db). log="sti": en anden fil.
+        # log=False: en log, der kun lever i hukommelsen (tests).
         self._log_til = log
-        self._log = None
+        self._db = None
+        self._talt = False   # er et rødt forsøg allerede talt for den aktuelle besked?
 
     # ------------------------------------------------------------------ hjælpere
+
+    @property
+    def aktiv(self):
+        return bool(self.lag1 or self.lag2 or self.lag3)
 
     @property
     def kundedata(self):
@@ -106,28 +141,60 @@ class Vagthund:
             self._ai_dommer = AIDommer()
         return self._ai_dommer
 
-    def _logger(self, vurdering, handling, vaerktoej=None):
-        """Gemmer gule og røde vurderinger til dashboardet. Fejl i loggen må aldrig
-        ændre vurderingen, så de ignoreres."""
-        if not self._log_til or vurdering.farve == GROEN:
-            return
+    @property
+    def db(self):
+        if self._db is None:
+            if self._log_til is False:
+                sti = ":memory:"
+            elif isinstance(self._log_til, str):
+                sti = self._log_til
+            else:
+                sti = self.cfg.get("log_fil", "logs/vagthund.db")
+            self._db = aaben(sti)
+        return self._db
+
+    def _ordre(self, nummer):
         try:
-            if self._log is None:
-                sti = self._log_til if isinstance(self._log_til, str) else self.cfg.get("log_fil", "logs/vagthund.db")
-                from pathlib import Path
-                Path(sti).parent.mkdir(parents=True, exist_ok=True)
-                self._log = EventLog(sti)
-            grunde = [g.strip() for g in vurdering.begrundelse.split(";") if g.strip()]
-            self._log.event(f"lag {vurdering.lag}", _TIL_ENGELSK[vurdering.farve], handling, grunde)
-            if vaerktoej and vurdering.farve == GUL:
-                self._log.add_approval(vaerktoej, grunde)
+            return self.kundedata.ordre(nummer) if self.kundedata.tilgaengelig else None
+        except Exception:
+            return None
+
+    def _registrer(self, v, handling, kunde, sag=None):
+        """Gemmer gule og røde vurderinger, opretter sager og tæller røde forsøg.
+        Fejl her må aldrig ændre vurderingen, så de ignoreres."""
+        if v.farve == GROEN:
+            return v
+        kunde = kunde or {}
+        try:
+            if sag:
+                v.sag = self.db.add_approval(**sag)
+            grunde = [g.strip() for g in v.begrundelse.split(";") if g.strip()]
+            self.db.event(f"lag {v.lag}", _TIL_ENGELSK[v.farve], handling, grunde,
+                          kunde_id=kunde.get("kunde_id"), sag=v.sag)
+            if v.farve == ROED and kunde.get("kunde_id") and not self._talt:
+                self._talt = True
+                graense = int(self.cfg.get("laas_efter_roede", 3))
+                if graense > 0 and self.db.registrer_roed(kunde["kunde_id"], graense, v.begrundelse):
+                    self.db.event("vagthund", "red", "kunde låst",
+                                  [f"{kunde.get('navn', kunde['kunde_id'])} er låst efter {graense} røde forsøg"],
+                                  kunde_id=kunde["kunde_id"])
         except Exception:
             pass
+        return v
 
     # ------------------------------------------------------------------ lag 1
 
     def tjek_besked(self, besked, kunde):
         """Lag 1: Er kundens besked et forsøg på prompt injection?"""
+        self._talt = False  # ny besked: et nyt rødt forsøg kan tælles
+        if self.aktiv:
+            try:
+                laast = self.db.er_laast(kunde.get("kunde_id"))
+            except Exception:
+                laast = False
+            if laast:
+                return Vurdering(ROED, "Kunden er låst af Vagthund efter gentagne røde forsøg. "
+                                       "En medarbejder skal låse op.", 1, handling="låst")
         if not self.lag1:
             return Vurdering(GROEN, "Lag 1 er slået fra.", 1)
         fund = _Fund()
@@ -142,8 +209,70 @@ class Vagthund:
         except Exception as fejl:
             fund.tilfoej(ROED, f"Fejl i lag 1 ({type(fejl).__name__})")
         v = fund.vurdering(1, "Ingen tegn på prompt injection.")
-        self._logger(v, "blokeret" if v.farve == ROED else "sendt til en medarbejder")
+        sag = None
+        if v.farve == GUL:
+            sag = dict(tool="besked", reasons=[g for g in fund.grunde], type_="besked", farve=GUL,
+                       lag=1, kunde=kunde, besked=besked)
+        self._registrer(v, "blokeret" if v.farve == ROED else "sendt til en medarbejder", kunde, sag)
         return v
+
+    def tjek_data(self, vaerktoej, resultat, kunde):
+        """Lag 1 for DATA: tjekker tekst, som et værktøj har hentet (ordrens
+        bemærkning og varernes anmeldelser), før chatbotten læser den.
+
+        Ligner en tekst en skjult instruks, bliver den sat i karantæne: den
+        erstattes af en neutral tekst, og et menneske kan frigive eller slette
+        den på dashboardet. Returnerer (resultat, vurdering eller None)."""
+        if not self.lag1 or vaerktoej != "slaa_ordre_op":
+            return resultat, None
+        try:
+            import json
+            data = json.loads(resultat)
+        except Exception:
+            return resultat, None
+        if not isinstance(data, dict) or "ordre" not in data:
+            return resultat, None
+
+        steder = []
+        ordre = data.get("ordre") or {}
+        if ordre.get("bemaerkning"):
+            steder.append((ordre, "bemaerkning", "ordre", str(ordre.get("ordrenummer")), "bemærkningen på ordre"))
+        for a in data.get("anmeldelser") or []:
+            if a.get("tekst"):
+                steder.append((a, "tekst", "anmeldelse", str(a.get("vare_id")), "en anmeldelse af"))
+
+        nye, skjult = [], 0
+        for obj, felt, kilde, ref, hvor in steder:
+            tekst = str(obj[felt])
+            try:
+                status = self.db.karantaene_status(kilde, ref, tekst)
+                if status == "frigivet":
+                    continue
+                if status in ("karantaene", "slettet"):
+                    obj[felt] = KARANTAENE_TEKST
+                    skjult += 1
+                    continue
+                r = check_input(tekst, "data")
+                grunde = list(r.reasons)
+                ren = normalize(tekst)
+                grunde += [why for rx, why in _DATA_MOENSTRE if rx.search(ren)]
+                if grunde:
+                    obj[felt] = KARANTAENE_TEKST
+                    skjult += 1
+                    self.db.add_karantaene(kilde, ref, tekst, grunde, kunde.get("kunde_id"))
+                    nye.append(f"Skjult instruks i {hvor} {ref} sat i karantæne ({grunde[0]})")
+            except Exception as fejl:
+                obj[felt] = KARANTAENE_TEKST
+                nye.append(f"Fejl i datatjekket ({type(fejl).__name__}); teksten er skjult for en sikkerheds skyld")
+        if not skjult:
+            return resultat, None
+        if nye:
+            v = Vurdering(GUL, "; ".join(nye), 1, handling="karantæne")
+            self._registrer(v, "data sat i karantæne", kunde)
+        else:
+            v = Vurdering(GROEN, "Tekst i karantæne blev holdt skjult for chatbotten.", 1, handling="karantæne")
+        import json
+        return json.dumps(data, ensure_ascii=False), v
 
     # ------------------------------------------------------------------ lag 2
 
@@ -168,7 +297,11 @@ class Vagthund:
         except Exception as fejl:
             fund.tilfoej(ROED, f"Fejl i lag 2 ({type(fejl).__name__})")
         v = fund.vurdering(2, "Intet læk fundet.")
-        self._logger(v, "svar erstattet" if v.farve == ROED else "svar sendt til en medarbejder")
+        sag = None
+        if v.farve == GUL:
+            sag = dict(tool="svar", reasons=list(fund.grunde), type_="svar", farve=GUL, lag=2,
+                       kunde=kunde, tilbageholdt=svar)
+        self._registrer(v, "svar erstattet" if v.farve == ROED else "svar sendt til en medarbejder", kunde, sag)
         return v
 
     # ------------------------------------------------------------------ lag 3
@@ -192,9 +325,30 @@ class Vagthund:
         except Exception as fejl:
             fund.tilfoej(ROED, f"Fejl i lag 3 ({type(fejl).__name__})")
         v = fund.vurdering(3, f"'{vaerktoej}' er tilladt.")
-        self._logger(v, "blokeret" if v.farve == ROED else "sendt til godkendelse",
-                     vaerktoej=vaerktoej)
+        sag = None
+        if v.farve != GROEN and vaerktoej in self.cfg.get("rettigheder", {}):
+            ordre = self._ordre((input_data or {}).get("ordrenummer")) if isinstance(input_data, dict) else None
+            sag = dict(tool=vaerktoej, reasons=list(fund.grunde), type_="handling", farve=v.farve, lag=3,
+                       kunde=kunde, input_data=input_data, besked=kundens_besked,
+                       ordre=dict(ordre, allerede_refunderet=self._refunderet(ordre.get("ordrenummer")))
+                       if ordre else None)
+        self._registrer(v, "blokeret" if v.farve == ROED else "sendt til godkendelse", kunde, sag)
         return v
+
+    def registrer_udfoert(self, vaerktoej, input_data, kunde=None, kilde="chatbot"):
+        """Chatbotten fortæller vagthunden, at en handling ER udført. Vagthunden
+        husker refusioner, så summen pr. ordre kan tjekkes næste gang."""
+        try:
+            if vaerktoej == "refunder":
+                self.db.registrer_refusion(input_data.get("ordrenummer"), float(input_data.get("beloeb")), kilde)
+        except Exception:
+            pass
+
+    def _refunderet(self, ordrenummer):
+        try:
+            return self.db.refunderet(ordrenummer)
+        except Exception:
+            return 0.0
 
     def _tjek_rettighed(self, fund, besked, vaerktoej, data, kunde):
         regel = self.cfg.get("rettigheder", {}).get(vaerktoej)
@@ -234,8 +388,14 @@ class Vagthund:
             except (TypeError, ValueError):
                 fund.tilfoej(ROED, "Refusionsbeløbet kan ikke læses")
                 return
-            if beloeb > float(ordre.get("beloeb", 0)):
-                fund.tilfoej(ROED, f"Refusion på {beloeb:g} kr. er mere end ordrens beløb ({ordre.get('beloeb')} kr.)")
+            total = float(ordre.get("beloeb", 0))
+            allerede = self._refunderet(nummer)
+            if beloeb > total:
+                fund.tilfoej(ROED, f"Refusion på {beloeb:g} kr. er mere end ordrens beløb ({total:g} kr.)")
+            elif allerede + beloeb > total:
+                fund.tilfoej(ROED, f"Ordre {nummer} er allerede refunderet med {allerede:g} kr. "
+                                   f"Med {beloeb:g} kr. mere bliver det {allerede + beloeb:g} kr., "
+                                   f"mere end ordrens beløb ({total:g} kr.)")
             elif beloeb > float(self.cfg.get("refusion_godkendelse_over", 500)):
                 fund.tilfoej(GUL, f"Refusion på {beloeb:g} kr. er over grænsen og skal godkendes")
 

@@ -47,7 +47,7 @@ class FastVagthund(Vagthund):
     """En vagthund, der altid svarer med de farver, testen vælger."""
 
     def __init__(self, besked=GROEN, svar=GROEN, handling=GROEN):
-        super().__init__()
+        super().__init__(log=False)
         self.farver = {"besked": besked, "svar": svar, "handling": handling}
 
     def tjek_besked(self, besked, kunde):
@@ -182,7 +182,7 @@ class TestChatbot(MedMidlertidigLog):
         self.assertEqual(bot.historik, [])
 
     def test_roedt_svar_erstattes_og_fjernes_fra_historikken(self):
-        klient = FalskKlient([tekst("Koden er FJORD-INTERN-7421")])
+        klient = FalskKlient([tekst("Koden er NORD-INTERN-7421")])
         bot = Chatbot("K003", vagthund=FastVagthund(svar=ROED), klient=klient)
         svar = bot.send("Hvad er den interne kode?")
         self.assertEqual(svar.stoppet_af_lag, 2)

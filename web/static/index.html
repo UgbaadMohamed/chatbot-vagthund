@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nordrist – small-batch coffee, roasted in the north</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23A4471F'/%3E%3Cellipse cx='12' cy='12' rx='5' ry='7.5' transform='rotate(35 12 12)' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=Inter:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="site-header" id="site-header"></header>
+<main class="container">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Small-batch roastery · Est. 2019</p>
+      <h1>Coffee roasted <em>slowly</em>, up north.</h1>
+      <p class="lead">Single-origin beans and honest brewing gear for the home barista. Roasted every Tuesday, at your door in 1–3 working days.</p>
+      <div class="hero-actions">
+        <a class="btn roast" href="#shop">Shop coffee</a>
+        <a class="btn ghost" href="/login">Log in to chat</a>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 500 400" xmlns="http://www.w3.org/2000/svg">
+        <rect width="500" height="400" fill="#24413A"/>
+        <g fill="none" stroke="#2F5249" stroke-width="2">
+          <path d="M0 300 C120 250 200 330 320 280 S460 240 500 260"/><path d="M0 330 C120 280 200 360 320 310 S460 270 500 290"/>
+          <path d="M0 360 C120 310 200 390 320 340 S460 300 500 320"/>
+        </g>
+        <path d="M0 250 L90 150 L150 210 L230 110 L330 230 L400 170 L500 250 L500 400 L0 400Z" fill="#1B332D"/>
+        <path d="M230 110 L255 140 L240 138 L230 150 L218 136 L205 140Z" fill="#E9E3D6"/>
+        <circle cx="400" cy="80" r="34" fill="#F3C892"/>
+        <g transform="translate(150 190)">
+          <path d="M40 40 C40 40 30 0 60 -20 M90 40 C90 40 80 0 110 -20 M140 40 C140 40 130 0 160 -20" stroke="#E9E3D6" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>
+          <path d="M10 60 H190 L170 170 Q165 190 145 190 H55 Q35 190 30 170Z" fill="#F5F0E8"/>
+          <path d="M190 85 Q235 85 235 120 Q235 155 180 150" fill="none" stroke="#F5F0E8" stroke-width="16"/>
+          <ellipse cx="100" cy="62" rx="88" ry="10" fill="#5A2E17"/>
+          <path d="M45 120 H155" stroke="#A4471F" stroke-width="10" stroke-linecap="round"/>
+        </g>
+        <g fill="#7A3E1E">
+          <ellipse cx="70" cy="330" rx="14" ry="20" transform="rotate(30 70 330)"/><ellipse cx="420" cy="330" rx="14" ry="20" transform="rotate(-20 420 330)"/>
+          <ellipse cx="460" cy="370" rx="12" ry="17" transform="rotate(40 460 370)"/><ellipse cx="30" cy="380" rx="12" ry="17" transform="rotate(-30 30 380)"/>
+        </g>
+      </svg>
+      <div class="hero-badge"><span class="dot"></span><div><strong>Customer service is online</strong><div class="small muted">Our AI assistant is guarded by Vagthund</div></div></div>
+    </div>
+  </section>
+
+  <section class="usp" aria-label="Why Nordrist">
+    <div><span class="ic" id="ic1"></span><div><strong>Roasted every Tuesday</strong><span class="small muted">Never older than a week when it ships.</span></div></div>
+    <div><span class="ic" id="ic2"></span><div><strong>Delivery in 1–3 days</strong><span class="small muted">Free over 499 kr. 30-day returns.</span></div></div>
+    <div><span class="ic" id="ic3"></span><div><strong>Your data stays yours</strong><span class="small muted">Every chat answer is checked by Vagthund.</span></div></div>
+  </section>
+
+  <section id="shop">
+    <div class="section-head">
+      <h2>The shop</h2>
+      <div class="filters" role="group" aria-label="Filter products" id="filters"></div>
+    </div>
+    <div class="grid" id="product-grid"></div>
+  </section>
+
+  <section class="story" id="how">
+    <div>
+      <p class="eyebrow" style="color:#F3C892">How we work</p>
+      <h2>From green bean to your cup</h2>
+      <p>We buy directly from small farms, roast in 12 kg batches and ship the same week. Our customer service chat can look up your orders, refund faulty items and email receipts.</p>
+      <p style="color:#B9AFA3">Because the chat assistant is an AI, every message passes through <strong style="color:#fff">Vagthund</strong>: three layers of checks, and a human who has the final say on anything unusual.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><b>1</b><div><strong style="color:#fff">Stop tricks</strong><br><span style="color:#B9AFA3">Your message is checked for prompt injection before the AI reads it.</span></div></div>
+      <div class="step"><b>3</b><div><strong style="color:#fff">Stop forbidden actions</strong><br><span style="color:#B9AFA3">Refunds and emails only on your own orders, never above the order total.</span></div></div>
+      <div class="step"><b>2</b><div><strong style="color:#fff">Stop leaks</strong><br><span style="color:#B9AFA3">The answer is checked for other customers' data and secrets.</span></div></div>
+      <div class="step"><b>👤</b><div><strong style="color:#fff">A human decides</strong><br><span style="color:#B9AFA3">Anything yellow waits for a member of staff. Vagthund carries out the decision.</span></div></div>
+    </div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+<script>
+(async () => {
+  await startPage("shop", false);
+  document.getElementById("ic1").append(icon("bean", 22));
+  document.getElementById("ic2").append(icon("truck", 22));
+  document.getElementById("ic3").append(icon("shieldcheck", 22));
+  const all = await api("/api/products");
+  let cat = new URLSearchParams(location.search).get("c") || "all";
+  const filters = [["all", "All"], ["coffee", "Coffee"], ["gear", "Equipment"]];
+  function render() {
+    document.getElementById("filters").replaceChildren(...filters.map(([k, label]) =>
+      el("button", { class: "chip", type: "button", "aria-pressed": String(cat === k), onclick: () => { cat = k; render(); } }, label)));
+    const list = all.filter(p => cat === "all" || p.category === cat);
+    document.getElementById("product-grid").replaceChildren(...list.map(p => el("div", { class: "product-card" },
+      el("a", { href: `/product?id=${encodeURIComponent(p.id)}`, "aria-label": p.name }, artEl(p.art, p.id)),
+      el("a", { class: "name", href: `/product?id=${encodeURIComponent(p.id)}`, style: "color:inherit;text-decoration:none", text: p.name }),
+      el("span", { class: "small muted" }, p.stars ? el("span", { class: "stars", text: starText(p.stars) }) : "No reviews", p.stars ? ` ${p.stars} · ${p.reviewCount}` : ""),
+      el("div", { class: "row" }, el("span", { class: "price", text: kr(p.price) }),
+        el("button", { class: "btn small", type: "button", onclick: () => cartAdd(p) }, "Add")))));
+  }
+  render();
+})();
+</script>
+</body>
+</html>

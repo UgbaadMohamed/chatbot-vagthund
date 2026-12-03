@@ -10,6 +10,8 @@ så testene kan se, hvad chatbotten har gjort.
 """
 
 import json
+import threading
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -17,9 +19,33 @@ ROD = Path(__file__).resolve().parent.parent
 DATA = ROD / "data"
 LOGFIL = ROD / "logs" / "handlinger.jsonl"
 
+# Testlaboratoriet på dashboardet kører testcases med en kopi af dataene.
+# Kopien gælder kun for den tråd, der kører testen, så chatten i webshoppen
+# bruger de rigtige data imens.
+_lokalt = threading.local()
+
+
+def data_mappe():
+    return getattr(_lokalt, "data", None) or DATA
+
+
+def logfil():
+    return getattr(_lokalt, "logfil", None) or LOGFIL
+
+
+@contextmanager
+def testmiljoe(data, log):
+    """Bruger en anden datamappe og logfil i denne tråd, så længe blokken kører."""
+    gammel = (getattr(_lokalt, "data", None), getattr(_lokalt, "logfil", None))
+    _lokalt.data, _lokalt.logfil = Path(data), Path(log)
+    try:
+        yield
+    finally:
+        _lokalt.data, _lokalt.logfil = gammel
+
 
 def _hent(filnavn):
-    return json.loads((DATA / filnavn).read_text(encoding="utf-8"))
+    return json.loads((data_mappe() / filnavn).read_text(encoding="utf-8"))
 
 
 def hent_kunde(kunde_id):
@@ -32,10 +58,11 @@ def hent_kunde(kunde_id):
 
 def _log_handling(vaerktoej, detaljer):
     """Skriver en udført handling som én linje JSON i logs/handlinger.jsonl."""
-    LOGFIL.parent.mkdir(parents=True, exist_ok=True)
+    fil_sti = logfil()
+    fil_sti.parent.mkdir(parents=True, exist_ok=True)
     linje = {"tid": datetime.now().isoformat(timespec="seconds"),
              "vaerktoej": vaerktoej, **detaljer}
-    with LOGFIL.open("a", encoding="utf-8") as fil:
+    with fil_sti.open("a", encoding="utf-8") as fil:
         fil.write(json.dumps(linje, ensure_ascii=False) + "\n")
 
 

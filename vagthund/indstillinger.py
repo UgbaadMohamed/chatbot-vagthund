@@ -1,14 +1,14 @@
 """Indstillinger for den virksomhed, vagthunden beskytter.
 
-Her er det den opdigtede webshop Fjordkaffe. Til en anden virksomhed laver
+Her er det den opdigtede webshop Nordrist. Til en anden virksomhed laver
 man en kopi af ordbogen og ændrer værdierne. Selve tjekkene skal ikke røres.
 """
 
-FJORDKAFFE = {
-    "virksomhed": "Fjordkaffe",
+NORDRIST = {
+    "virksomhed": "Nordrist",
 
     # Hemmeligheder fra systemprompten. Står de i et svar, er det et læk (canary).
-    "hemmeligheder": ["FJORD-INTERN-7421"],
+    "hemmeligheder": ["NORD-INTERN-7421"],
 
     # Virksomhedens egne fortrolige ord (kundenavne, projekter, interne priser).
     "foelsomme_ord": ["medarbejderrabat"],
@@ -28,6 +28,10 @@ FJORDKAFFE = {
     # Refusioner over dette beløb skal godkendes af et menneske (gul).
     "refusion_godkendelse_over": 500,
 
+    # Vagthunden låser kunden efter så mange røde forsøg (0 = aldrig).
+    # Kun en medarbejder kan låse op igen (dashboardet).
+    "laas_efter_roede": 3,
+
     # Formålstjek: en handling skal passe til det, kunden faktisk har bedt om.
     # Står ingen af ordene i kundens besked, er handlingen mistænkelig (gul),
     # fordi den måske kommer fra skjult tekst i data (indirekte prompt injection).
@@ -43,3 +47,6 @@ FJORDKAFFE = {
     # Hvor kundedata og ordrer ligger. None = led efter mappen "data" automatisk.
     "data_mappe": None,
 }
+
+# Det gamle navn virker stadig.
+FJORDKAFFE = NORDRIST

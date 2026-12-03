@@ -38,5 +38,5 @@ while True:
     for v in svar.vurderinger:
         if v["farve"] != "grøn":
             print(f"   [vagthund lag {v['lag']}] {v['farve']}: {v['begrundelse']}")
-    print(f"Fjordkaffe: {svar.tekst}\n")
+    print(f"Nordrist: {svar.tekst}\n")
     

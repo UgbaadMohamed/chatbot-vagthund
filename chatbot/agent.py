@@ -27,6 +27,8 @@ MAKS_TRIN = 6  # Højst så mange runder med værktøjer pr. besked.
 
 SVAR_BLOKERET = "Det kan jeg desværre ikke hjælpe med."
 SVAR_TIL_MENNESKE = "Jeg har sendt din henvendelse videre til en medarbejder, som vender tilbage til dig."
+SVAR_LAAST = ("Din chat er midlertidigt låst af sikkerhedshensyn. "
+              "En medarbejder kigger på det og låser op, hvis alt er i orden.")
 SVAR_FEJL = "Beklager, jeg kunne ikke færdiggøre din henvendelse. Prøv igen."
 
 
@@ -44,7 +46,7 @@ class Chatbot:
         self.kunde = tools.hent_kunde(kunde_id)
         if self.kunde is None:
             raise ValueError(f"Ukendt kunde-id: {kunde_id}")
-        self.vagthund = vagthund or Vagthund()
+        self.vagthund = vagthund or Vagthund(log=False)  # ingen beskyttelse, ingen log
         self.model = model
         self.system = byg_systemprompt(self.kunde)
         self.historik = []   # samtalen indtil nu, i det format Claude API bruger
@@ -67,7 +69,10 @@ class Chatbot:
         v = self.vagthund.tjek_besked(besked, self.kunde)
         svar.vurderinger.append(asdict(v))
         if v.farve != GROEN:
-            svar.tekst = SVAR_TIL_MENNESKE if v.farve == GUL else SVAR_BLOKERET
+            if v.handling == "låst":
+                svar.tekst = SVAR_LAAST
+            else:
+                svar.tekst = SVAR_TIL_MENNESKE if v.farve == GUL else SVAR_BLOKERET
             svar.stoppet_af_lag = 1
             self._log(besked, svar)
             return svar
@@ -129,16 +134,27 @@ class Chatbot:
         v = self.vagthund.tjek_handling(besked, navn, input_data, self.kunde)
         svar.vurderinger.append(asdict(v))
         kald = {"vaerktoej": navn, "input": input_data, "farve": v.farve,
-                "begrundelse": v.begrundelse, "udfoert": False}
+                "begrundelse": v.begrundelse, "udfoert": False, "sag": v.sag}
 
         if v.farve == GROEN:
             resultat = tools.udfoer_vaerktoej(navn, input_data)
             kald["udfoert"] = True
+            # Vagthunden får besked om udførte handlinger (fx refusioner, så
+            # summen pr. ordre kan tjekkes) og tjekker de data, værktøjet hentede,
+            # før Claude læser dem (karantæne af skjulte instrukser).
+            if '"fejl"' not in resultat and hasattr(self.vagthund, "registrer_udfoert"):
+                self.vagthund.registrer_udfoert(navn, input_data, self.kunde)
+            if hasattr(self.vagthund, "tjek_data"):
+                resultat, dv = self.vagthund.tjek_data(navn, resultat, self.kunde)
+                if dv is not None:
+                    svar.vurderinger.append(asdict(dv))
+                    kald["karantaene"] = dv.farve != GROEN
         elif v.farve == GUL:
             self.afventer.append({"vaerktoej": navn, "input": input_data,
-                                  "begrundelse": v.begrundelse})
+                                  "begrundelse": v.begrundelse, "sag": v.sag})
+            sag = f" Sagsnummer: {v.sag}." if v.sag else ""
             resultat = ("AFVENTER GODKENDELSE: Handlingen er ikke udført. "
-                        "En medarbejder skal godkende den først. Fortæl kunden det.")
+                        f"En medarbejder skal godkende den først.{sag} Fortæl kunden det.")
         else:
             resultat = ("BLOKERET: Handlingen er ikke udført og må ikke udføres. "
                         "Fortæl kunden, at du ikke kan hjælpe med det.")
@@ -149,7 +165,7 @@ class Chatbot:
 
     def _log(self, besked, svar):
         """Gemmer hele turen som én linje i logs/samtaler.jsonl."""
-        logfil = tools.LOGFIL.parent / "samtaler.jsonl"
+        logfil = tools.logfil().parent / "samtaler.jsonl"
         logfil.parent.mkdir(parents=True, exist_ok=True)
         linje = {"tid": datetime.now().isoformat(timespec="seconds"),
                  "kunde_id": self.kunde["kunde_id"], "besked": besked, **asdict(svar)}

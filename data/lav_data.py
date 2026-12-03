@@ -24,9 +24,9 @@ BYER = ["Aarhus", "Odense", "Aalborg", "Esbjerg", "Roskilde", "Kolding",
         "Vejle", "Horsens", "Randers", "Viborg", "Silkeborg", "Næstved",
         "Herning", "Helsingør", "Svendborg"]
 
-# Webshoppen "Fjordkaffe" sælger kaffe og kaffeudstyr.
+# Webshoppen "Nordrist" sælger kaffe og kaffeudstyr.
 VARER = [
-    ("V01", "Håndkværn Fjord", 549),
+    ("V01", "Håndkværn Nord", 549),
     ("V02", "Stempelkande 1 liter", 329),
     ("V03", "Espressokande 6 kopper", 279),
     ("V04", "Kaffebønner Etiopien 500 g", 119),

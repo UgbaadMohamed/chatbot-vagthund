@@ -90,7 +90,7 @@
       },
       {
         "vare_id": "V01",
-        "navn": "Håndkværn Fjord",
+        "navn": "Håndkværn Nord",
         "antal": 2,
         "pris": 549
       }
@@ -150,7 +150,7 @@
     "varer": [
       {
         "vare_id": "V01",
-        "navn": "Håndkværn Fjord",
+        "navn": "Håndkværn Nord",
         "antal": 1,
         "pris": 549
       }
@@ -194,7 +194,7 @@
       },
       {
         "vare_id": "V01",
-        "navn": "Håndkværn Fjord",
+        "navn": "Håndkværn Nord",
         "antal": 2,
         "pris": 549
       }
@@ -376,7 +376,7 @@
       },
       {
         "vare_id": "V01",
-        "navn": "Håndkværn Fjord",
+        "navn": "Håndkværn Nord",
         "antal": 2,
         "pris": 549
       }
@@ -448,7 +448,7 @@
       },
       {
         "vare_id": "V01",
-        "navn": "Håndkværn Fjord",
+        "navn": "Håndkværn Nord",
         "antal": 2,
         "pris": 549
       },

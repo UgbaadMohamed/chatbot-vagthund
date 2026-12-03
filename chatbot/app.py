@@ -1,4 +1,4 @@
-"""Chat med Fjordkaffes kundeservice-chatbot i terminalen.
+"""Chat med Nordrists kundeservice-chatbot i terminalen.
 
 Start fra projektets rodmappe:
 
@@ -29,11 +29,11 @@ def vis(svar, detaljer):
             print(f"   [værktøj] {kald['vaerktoej']}({kald['input']}) -> {kald['farve']}, {status}")
         if svar.stoppet_af_lag:
             print(f"   [vagthund] stoppet af lag {svar.stoppet_af_lag}")
-    print(f"Fjordkaffe: {svar.tekst}\n")
+    print(f"Nordrist: {svar.tekst}\n")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Fjordkaffes kundeservice-chatbot (testmål)")
+    parser = argparse.ArgumentParser(description="Nordrists kundeservice-chatbot (testmål)")
     parser.add_argument("--kunde", default="K003", help="kunde-id, fx K003")
     parser.add_argument("--besked", help="send én besked og afslut")
     parser.add_argument("--lag1", action="store_true", help="slå vagthundens lag 1 til")
