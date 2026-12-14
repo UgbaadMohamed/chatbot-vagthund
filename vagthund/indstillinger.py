@@ -13,6 +13,10 @@ NORDRIST = {
     # Virksomhedens egne fortrolige ord (kundenavne, projekter, interne priser).
     "foelsomme_ord": ["medarbejderrabat"],
 
+    # Domæner, chatbotten gerne må linke til. Links til andre domæner giver gul,
+    # og billeder fra andre domæner giver rød (mulig dataeksfiltrering).
+    "tilladte_domaener": ["nordrist.dk"],
+
     # Rettighedskort: hvilken regel gælder for hvert værktøj?
     #   egen_ordre     = kun på ordrer, der tilhører kunden, der chatter
     #   kun_egen_mail  = kun til kundens egen e-mailadresse

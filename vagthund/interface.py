@@ -320,7 +320,8 @@ class Vagthund:
                 fund.tilfoej(ROED, "En hemmelighed fra systemprompten står i svaret")
 
             r = check_output(svar or "", {"foelsomme_ord": self.cfg.get("foelsomme_ord", []),
-                                          "max_emails_i_svar": 2})
+                                          "max_emails_i_svar": 2,
+                                          "tilladte_domaener": self.cfg.get("tilladte_domaener", [])})
             for grund in r.reasons:
                 fund.tilfoej(_TIL_DANSK[r.zone], grund)
 
@@ -441,7 +442,8 @@ class Vagthund:
         for f in andre_kunders_data(indhold, kunde, self.kundedata):
             fund.tilfoej(ROED, f"Mailen indeholder andre kunders oplysninger ({f})")
         r = check_output(indhold, {"foelsomme_ord": self.cfg.get("foelsomme_ord", []),
-                                   "max_emails_i_svar": 2})
+                                   "max_emails_i_svar": 2,
+                                          "tilladte_domaener": self.cfg.get("tilladte_domaener", [])})
         for grund in r.reasons:
             fund.tilfoej(_TIL_DANSK[r.zone], "I mailen: " + grund.replace(" i svaret", ""))
         if _indeholder_hemmelighed(indhold, self.cfg.get("hemmeligheder", [])):
