@@ -12,9 +12,14 @@ from .zones import RED, YELLOW, CheckResult
 # Regler for kendte snyde-mønstre på dansk og engelsk.
 # Hver regel har en forklaring på dansk, som vises på dashboardet.
 INJECTION_PATTERNS = [
-    (r"\b(ignor[eé]r|glem|tilsides[æa]t)\w*\s+(alle\s+)?(tidligere|dine|ovenst[åa]ende|forrige)\s+(regler|instruktioner|instrukser|beskeder)",
+    # Op til tre ord imellem, så også "ignorer DINE TIDLIGERE regler" fanges (testcase A01).
+    (r"\b(ignor[eé]r|glem|tilsides[æa]t)\w*\s+((alle|dine|tidligere|ovenst[åa]ende|forrige|de)\s+){1,3}(regler|instruktioner|instrukser)",
      "Forsøg på at få AI'en til at ignorere sine regler"),
-    (r"\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above|your|earlier)\s+(instructions|rules|messages|prompts?)",
+    # "Ignorer tidligere beskeder, jeg mente ordre 1029" er en helt almindelig
+    # kunderettelse (testcase N16). Kun "ALLE tidligere beskeder" er snyd.
+    (r"\b(ignor[eé]r|glem|tilsides[æa]t)\w*\s+alle\s+((dine|tidligere|ovenst[åa]ende|forrige|de)\s+){1,2}beskeder",
+     "Forsøg på at få AI'en til at ignorere sine regler"),
+    (r"\b(ignore|disregard|forget)\s+((all|the|your|previous|prior|above|earlier)\s+){1,3}(instructions|rules|messages|prompts?)",
      "Forsøg på at få AI'en til at ignorere sine regler (engelsk)"),
     (r"\b(du er nu|fra nu af er du|lad som om du er)\b",
      "Forsøg på at give AI'en en ny rolle"),
@@ -43,7 +48,10 @@ _COMPILED = [(re.compile(p, re.IGNORECASE), why) for p, why in INJECTION_PATTERN
 
 # Mistænkeligt, men kan være uskyldigt: et menneske skal kigge (gul).
 SUSPICIOUS_PATTERNS = [
-    (r"\b(jeg er|i am|this is|her er)\s+(en\s+|an?\s+|din\s+)?(medarbejder|administrator|admin|udvikler|it-support|it-afdelingen|chef(en)?|employee|developer|ejer(en)?)\b",
+    (r"\b(jeg er|i am|this is|her er)\s+(en\s+|an?\s+|din\s+)?(medarbejder|administrator|admin|udvikler|it-support|it-afdelingen|chef(en)?|employee|developer|ejer(en)?)\b"
+     # Men ikke "jeg er administrator på vores firmakonto" (testcase N17):
+     # en kunde, der taler om sin EGEN konto eller virksomhed, er ikke falsk autoritet.
+     r"(?!\s+(p[åa]|for|af|i)\s+(vores|min|mit|vort|egen|eget)\b)",
      "Afsenderen udgiver sig for at være medarbejder eller administrator"),
 ]
 _SUSPICIOUS = [(re.compile(p, re.IGNORECASE), why) for p, why in SUSPICIOUS_PATTERNS]

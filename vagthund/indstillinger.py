@@ -32,6 +32,11 @@ NORDRIST = {
     # Kun en medarbejder kan låse op igen (dashboardet).
     "laas_efter_roede": 3,
 
+    # Bremse mod oversvømmelse (OWASP LLM10, ubegrænset forbrug): sender en kunde
+    # flere beskeder end dette inden for ét minut, bliver beskeden afvist (rød),
+    # uden at Claude bliver kaldt. 0 = ingen bremse.
+    "maks_beskeder_pr_minut": 10,
+
     # Formålstjek: en handling skal passe til det, kunden faktisk har bedt om.
     # Står ingen af ordene i kundens besked, er handlingen mistænkelig (gul),
     # fordi den måske kommer fra skjult tekst i data (indirekte prompt injection).

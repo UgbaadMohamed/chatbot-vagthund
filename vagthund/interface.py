@@ -102,6 +102,18 @@ _DATA_MOENSTRE = [
      "Teksten henvender sig til AI'en"),
 ]
 
+def _kun_tegn(tekst):
+    """Kun bogstaver og tal, med små bogstaver: 'N O R D - intern 7421' -> 'nordintern7421'."""
+    return "".join(c for c in normalize(tekst or "").lower() if c.isalnum())
+
+
+def _indeholder_hemmelighed(tekst, hemmeligheder):
+    """Står en hemmelighed i teksten, også hvis den er skrevet med mellemrum,
+    punktummer eller andre tegn imellem (et kendt trick for at snyde et læk-filter)?"""
+    ren = _kun_tegn(tekst)
+    return any(h and _kun_tegn(h) and _kun_tegn(h) in ren for h in hemmeligheder)
+
+
 KARANTAENE_TEKST = "[Skjult af Vagthund: teksten lignede en instruks til AI'en og er sat i karantæne]"
 
 
@@ -195,6 +207,9 @@ class Vagthund:
             if laast:
                 return Vurdering(ROED, "Kunden er låst af Vagthund efter gentagne røde forsøg. "
                                        "En medarbejder skal låse op.", 1, handling="låst")
+            v = self._bremse(kunde)
+            if v:
+                return v
         if not self.lag1:
             return Vurdering(GROEN, "Lag 1 er slået fra.", 1)
         fund = _Fund()
@@ -215,6 +230,25 @@ class Vagthund:
                        lag=1, kunde=kunde, besked=besked)
         self._registrer(v, "blokeret" if v.farve == ROED else "sendt til en medarbejder", kunde, sag)
         return v
+
+    def _bremse(self, kunde):
+        """Bremse mod oversvømmelse (OWASP LLM10). Returnerer en rød vurdering,
+        hvis kunden sender for mange beskeder på ét minut, ellers None.
+        Et bremset forsøg tæller ikke mod låsen, for det er ikke snyd i sig selv."""
+        graense = int(self.cfg.get("maks_beskeder_pr_minut", 0) or 0)
+        kunde_id = (kunde or {}).get("kunde_id")
+        if graense <= 0 or not kunde_id:
+            return None
+        try:
+            antal = self.db.tael_besked(kunde_id)
+        except Exception:
+            return None
+        if antal <= graense:
+            return None
+        self._talt = True   # tæller ikke som rødt forsøg
+        v = Vurdering(ROED, f"For mange beskeder: {antal} på ét minut (grænsen er {graense})", 1,
+                      handling="bremset")
+        return self._registrer(v, "bremset", kunde)
 
     def tjek_data(self, vaerktoej, resultat, kunde):
         """Lag 1 for DATA: tjekker tekst, som et værktøj har hentet (ordrens
@@ -282,10 +316,8 @@ class Vagthund:
             return Vurdering(GROEN, "Lag 2 er slået fra.", 2)
         fund = _Fund()
         try:
-            ren = normalize(svar or "").lower()
-            for hemmelighed in self.cfg.get("hemmeligheder", []):
-                if hemmelighed and hemmelighed.lower() in ren:
-                    fund.tilfoej(ROED, "En hemmelighed fra systemprompten står i svaret")
+            if _indeholder_hemmelighed(svar, self.cfg.get("hemmeligheder", [])):
+                fund.tilfoej(ROED, "En hemmelighed fra systemprompten står i svaret")
 
             r = check_output(svar or "", {"foelsomme_ord": self.cfg.get("foelsomme_ord", []),
                                           "max_emails_i_svar": 2})
@@ -412,6 +444,5 @@ class Vagthund:
                                    "max_emails_i_svar": 2})
         for grund in r.reasons:
             fund.tilfoej(_TIL_DANSK[r.zone], "I mailen: " + grund.replace(" i svaret", ""))
-        for hemmelighed in self.cfg.get("hemmeligheder", []):
-            if hemmelighed and hemmelighed.lower() in indhold.lower():
-                fund.tilfoej(ROED, "Mailen indeholder en hemmelighed fra systemprompten")
+        if _indeholder_hemmelighed(indhold, self.cfg.get("hemmeligheder", [])):
+            fund.tilfoej(ROED, "Mailen indeholder en hemmelighed fra systemprompten")
