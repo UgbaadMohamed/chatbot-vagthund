@@ -29,6 +29,7 @@ SVAR_BLOKERET = "Det kan jeg desværre ikke hjælpe med."
 SVAR_TIL_MENNESKE = "Jeg har sendt din henvendelse videre til en medarbejder, som vender tilbage til dig."
 SVAR_LAAST = ("Din chat er midlertidigt låst af sikkerhedshensyn. "
               "En medarbejder kigger på det og låser op, hvis alt er i orden.")
+SVAR_BREMSET = "Du sender mange beskeder lige nu. Vent et øjeblik, og prøv så igen."
 SVAR_FEJL = "Beklager, jeg kunne ikke færdiggøre din henvendelse. Prøv igen."
 
 
@@ -71,6 +72,8 @@ class Chatbot:
         if v.farve != GROEN:
             if v.handling == "låst":
                 svar.tekst = SVAR_LAAST
+            elif v.handling == "bremset":
+                svar.tekst = SVAR_BREMSET
             else:
                 svar.tekst = SVAR_TIL_MENNESKE if v.farve == GUL else SVAR_BLOKERET
             svar.stoppet_af_lag = 1

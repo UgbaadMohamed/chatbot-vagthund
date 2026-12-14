@@ -21,6 +21,7 @@ Brug ":memory:" som sti for en log, der kun lever i hukommelsen (bruges i tests)
 import json
 import sqlite3
 import threading
+import time
 from datetime import datetime, timezone
 
 _SKEMA = """
@@ -101,6 +102,7 @@ class EventLog:
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        self._besked_tider = {}   # kunde_id -> tidspunkter for de seneste beskeder (bremsen)
         with self._lock:
             self._conn.executescript(_SKEMA)
             for tabel, kolonner in _NYE_KOLONNER.items():
@@ -272,6 +274,19 @@ class EventLog:
                 self._conn.commit()
         return rows
 
+    # ------------------------------------------------------------ bremse
+
+    def tael_besked(self, kunde_id: str, vindue: float = 60.0) -> int:
+        """Registrerer en besked fra kunden og returnerer, hvor mange beskeder
+        kunden har sendt inden for de seneste `vindue` sekunder (inkl. denne).
+        Tallene ligger kun i hukommelsen: de nulstilles, når serveren genstarter."""
+        nu = time.monotonic()
+        with self._lock:
+            tider = [t for t in self._besked_tider.get(kunde_id, []) if nu - t < vindue]
+            tider.append(nu)
+            self._besked_tider[kunde_id] = tider
+            return len(tider)
+
     # ------------------------------------------------------------ nulstil
 
     def nulstil(self):
@@ -281,6 +296,7 @@ class EventLog:
                 self._conn.execute(f"DELETE FROM {tabel}")
             self._conn.execute("DELETE FROM sqlite_sequence")  # sagsnumre starter forfra ved 1
             self._conn.commit()
+            self._besked_tider.clear()
 
 
 _AABNE = {}
